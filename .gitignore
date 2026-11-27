@@ -1,0 +1,46 @@
+# ============================================================
+# TuTienda — .gitignore
+# ============================================================
+
+# --- Dependencias / paquetes ---
+vendor/
+node_modules/
+
+# --- Archivos de entorno y config sensible ---
+.env
+.env.*
+# Descomenta la siguiente línea si quieres excluir credenciales:
+# config/config.php
+
+# --- Logs ---
+*.log
+logs/
+error_log
+
+# --- Uploads de usuarios (binarios, no código) ---
+uploads/productos/*.jpg
+uploads/productos/*.jpeg
+uploads/productos/*.png
+uploads/productos/*.gif
+uploads/productos/*.webp
+uploads/reclamos/*
+# Mantener los .htaccess de seguridad
+!uploads/productos/.htaccess
+!uploads/reclamos/.htaccess
+
+# --- Archivos temporales / IDE ---
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+*.sublime-workspace
+
+# --- Caché de PHP / XAMPP ---
+*.cache
+/cache/
+
+# --- Scripts de test/scratch (fuera del proyecto, no aplica aquí) ---
+verify_system.php
+test_*.php
