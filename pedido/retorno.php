@@ -25,14 +25,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'cance
     }
 }
 
-// Reconciliación automática si el navegador volvió antes que el webhook
-$simEstado = null;
-if ($pedido['estado'] === 'pendiente_pago' && $pedido['estado_pago'] === 'pendiente') {
-    // Sólo reconciliamos si existe estado en el simulador; si el usuario eligió "dejar pendiente", sigue pendiente
-    pago_reconciliar_pendientes(1, $pedido['numero']);
-    $pedido = pedido_obtener_por_numero($numero);
-}
-
+// RF-06 / Diagrama 05: La redirección del navegador NUNCA confirma ni concilia el pago;
+// únicamente consulta el estado real registrado en la base de datos de la tienda.
 $estadoPago = $pedido['estado_pago'];
 $estadoPed  = $pedido['estado'];
 $verificando = ($estadoPed === 'pendiente_pago' && $estadoPago === 'pendiente');
@@ -72,7 +66,7 @@ require __DIR__ . '/../header.php';
         <p style="margin:0 0 20px;color:var(--muted);">Volviste del simulador y el sistema consulta el estado real confirmado en el servidor.</p>
     <?php endif; ?>
 
-    <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:16px 20px;text-align:left;margin-bottom:22px;">
+    <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:16px 20px;text-align:left;margin-bottom:22px;">
         <div class="resumen-linea"><span>Pedido</span><strong>#<?= h($pedido['numero']) ?></strong></div>
         <div class="resumen-linea"><span>Total</span><strong><?= money($pedido['total']) ?></strong></div>
         <div class="resumen-linea">

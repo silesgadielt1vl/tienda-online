@@ -42,7 +42,7 @@ require __DIR__ . '/../header.php';
 
     <section>
         <h1 style="margin:0 0 18px;font-size:1.65rem;font-weight:800;">Mis datos</h1>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;">
+        <div class="grid-datos-2col">
             <form method="post" class="card">
                 <?= csrf_field() ?>
                 <input type="hidden" name="accion" value="actualizar_perfil">

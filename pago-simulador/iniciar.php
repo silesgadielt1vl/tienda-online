@@ -25,7 +25,8 @@ $eventos = $evStmt->fetchAll();
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PagoSim - Pasarela simulada</title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
+<script src="<?= BASE_URL ?>/assets/js/theme.js?v=20261129c"></script>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261130">
 <style>
 .pagosim-banner { background:#F59E0B; color:#fff; text-align:center; padding:8px 14px; font-weight:700; font-size:.78rem; letter-spacing:.05em; }
 .switch-row { display:flex; align-items:center; justify-content:space-between; padding:9px 0; font-size:.88rem; }
@@ -44,13 +45,16 @@ input:checked + .slider:before { transform:translateX(18px); }
 <div class="pagosim-banner">ENTORNO DE PRUEBAS &middot; NO SE PROCESA DINERO REAL</div>
 <header class="checkout-header">
     <div class="container checkout-header-inner">
-        <div><strong style="font-size:1.15rem;">PagoSim</strong> <span style="color:var(--muted);font-size:.85rem;">pasarela simulada</span></div>
-        <a href="<?= h($return) ?>" style="font-size:.85rem;color:var(--muted);">Volver a la tienda</a>
+        <div><strong style="font-size:1.15rem;">PagoSim</strong> <span style="color:var(--muted);font-size:.88rem;">pasarela simulada</span></div>
+        <div style="display:flex;align-items:center;gap:14px;">
+            <?= render_theme_toggle() ?>
+            <a href="<?= h($return) ?>" style="font-size:.88rem;color:var(--muted);">Volver a la tienda</a>
+        </div>
     </div>
 </header>
 
 <main class="container" style="max-width:1040px;">
-    <form method="post" action="procesar.php" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start;">
+    <form method="post" action="procesar.php" class="pagosim-grid">
         <input type="hidden" name="pedido" value="<?= h($pedido) ?>">
         <input type="hidden" name="monto" value="<?= h($monto) ?>">
         <input type="hidden" name="return" value="<?= h($return) ?>">
@@ -67,7 +71,7 @@ input:checked + .slider:before { transform:translateX(18px); }
                 </div>
             </div>
 
-            <div style="background:#F1F5F9;border-radius:10px;padding:18px;text-align:center;margin-bottom:22px;">
+            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:18px;text-align:center;margin-bottom:22px;">
                 <div style="font-size:.82rem;color:var(--muted);margin-bottom:4px;">Monto a pagar</div>
                 <div style="font-size:2rem;font-weight:800;color:var(--text);"><?= money($monto) ?></div>
                 <div style="font-size:.76rem;color:var(--muted);margin-top:4px;">Referencia simulada PS-<?= substr(md5($pedido), 0, 5) ?></div>

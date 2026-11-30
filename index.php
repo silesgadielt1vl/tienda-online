@@ -24,7 +24,7 @@ $categorias = categorias_listar_activas();
 $opciones = talles_y_colores_disponibles();
 
 $titulo = !empty($filtros['ofertas']) ? 'Ofertas' : 'Catálogo';
-$navActiva = !empty($filtros['ofertas']) ? 'ofertas' : ($filtros['categoria'] ? 'categorias' : 'inicio');
+$navActiva = !empty($filtros['ofertas']) ? 'ofertas' : 'inicio';
 require __DIR__ . '/header.php';
 
 $baseParams = $_GET;

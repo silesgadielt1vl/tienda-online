@@ -8,8 +8,13 @@ $carritoId = carrito_obtener_o_crear_id();
 $detalle = carrito_items_detalle($carritoId);
 
 $itemsComprables = array_values(array_filter($detalle['items'], fn($i) => !$i['sin_stock']));
+$itemsAgotados = array_values(array_filter($detalle['items'], fn($i) => $i['sin_stock']));
 if (!$itemsComprables) {
     flash_set('info', 'Tu carrito no tiene artículos con stock disponible.');
+    redirect(BASE_URL . '/carrito.php');
+}
+if ($itemsAgotados) {
+    flash_set('warning', 'Tenés artículos agotados en tu carrito. Quitalos desde el carrito antes de confirmar tu compra.');
     redirect(BASE_URL . '/carrito.php');
 }
 
@@ -28,7 +33,7 @@ if (!isset($_SESSION['checkout_data'])) {
         'email_contacto'    => $usuario['email'],
         'telefono_contacto' => $dirGuardada['telefono'] ?? ($usuario['telefono'] ?? ''),
         'direccion_entrega' => $dirGuardada['direccion'] ?? '',
-        'cp'                => $dirGuardada['cp'] ?? ($_SESSION['sim_cp'] ?: '1425'),
+        'cp'                => $dirGuardada['cp'] ?? (!empty($_SESSION['sim_cp']) ? $_SESSION['sim_cp'] : '1425'),
         'localidad'         => $dirGuardada['localidad'] ?? 'CABA',
         'provincia'         => $dirGuardada['provincia'] ?? 'Buenos Aires',
         'tipo_envio'        => 'estandar',
@@ -75,10 +80,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($accion === 'confirmar_pedido') {
         $paso = 3;
-        if (empty($_POST['acepto_terminos'])) {
+        $cd = $_SESSION['checkout_data'];
+        if (empty($cd['nombre_contacto']) || empty($cd['direccion_entrega']) || empty($cd['localidad']) || !filter_var($cd['email_contacto'] ?? '', FILTER_VALIDATE_EMAIL)) {
+            $error = 'Completá primero tus datos de contacto y entrega antes de confirmar el pedido.';
+            $paso = 1;
+        } elseif (empty($_POST['acepto_terminos'])) {
             $error = 'Confirmá que los datos son correctos y aceptá los términos.';
         } else {
-            $cd = $_SESSION['checkout_data'];
             $res = pedido_crear($usuario, $cd, ($cuponCodigo && $cuponInfo && $cuponInfo['ok']) ? $cuponCodigo : null, $cd['tipo_envio']);
             if ($res['ok']) {
                 unset($_SESSION['cupon_codigo'], $_SESSION['checkout_data']);
@@ -180,7 +188,7 @@ require __DIR__ . '/header.php';
                 <h2 class="card-title" style="margin:0;">Envío</h2>
             </div>
 
-            <div style="background:#F8FAFC;border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:.88rem;">
+            <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:.88rem;">
                 <div><strong>Entrega en:</strong> <?= h($cd['direccion_entrega']) ?>, <?= h($cd['localidad']) ?></div>
                 <a href="<?= BASE_URL ?>/checkout.php?paso=1" style="font-weight:600;">Editar</a>
             </div>
@@ -233,19 +241,19 @@ require __DIR__ . '/header.php';
         <div class="card">
             <h2 class="card-title">Revisión y pago</h2>
 
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;">
-                <div style="background:#F8FAFC;border-radius:8px;padding:12px;font-size:.82rem;">
+            <div class="checkout-review-grid">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.82rem;">
                     <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><strong>Contacto</strong><a href="?paso=1">Editar</a></div>
                     <div><?= h($cd['nombre_contacto']) ?></div>
                     <div style="color:var(--muted);"><?= h($cd['email_contacto']) ?></div>
                     <div style="color:var(--muted);"><?= h($cd['telefono_contacto']) ?></div>
                 </div>
-                <div style="background:#F8FAFC;border-radius:8px;padding:12px;font-size:.82rem;">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.82rem;">
                     <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><strong>Entrega</strong><a href="?paso=1">Editar</a></div>
                     <div><?= h($cd['direccion_entrega']) ?></div>
                     <div style="color:var(--muted);"><?= h($cd['localidad']) ?> &middot; CP <?= h($cd['cp']) ?></div>
                 </div>
-                <div style="background:#F8FAFC;border-radius:8px;padding:12px;font-size:.82rem;">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.82rem;">
                     <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><strong>Envío</strong><a href="?paso=2">Editar</a></div>
                     <div><?= $cd['tipo_envio'] === 'express' ? 'Express' : 'Estándar' ?></div>
                     <div style="font-weight:700;margin-top:2px;"><?= money($costoEnvio) ?></div>
@@ -284,7 +292,7 @@ require __DIR__ . '/header.php';
         </div>
 
         <?php if ($errorConfirmacion): ?>
-        <div class="card" style="margin-top:16px;border-color:#FCA5A5;background:#FEF2F2;">
+        <div class="card" style="margin-top:16px;border-color:var(--danger);background:var(--danger-bg);">
             <div style="color:var(--danger-text);font-weight:700;margin-bottom:8px;">&#9888; Validación del servidor al confirmar</div>
             <p style="margin:0 0 14px;color:var(--danger-text);"><?= h($errorConfirmacion) ?></p>
             <div style="display:flex;gap:10px;">

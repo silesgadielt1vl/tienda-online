@@ -1,9 +1,11 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/reclamos.php';
+require_permiso('reclamos.gestionar');
+
 $titulo = 'Gestión de reclamos';
 $seccion_activa = 'reclamos.php';
 require __DIR__ . '/_layout_top.php';
-require_permiso('reclamos.gestionar');
 
 $q = trim($_GET['q'] ?? '');
 $est = trim($_GET['estado'] ?? '');
@@ -99,7 +101,7 @@ $motivosUnicos = db()->query("SELECT DISTINCT motivo FROM reclamos ORDER BY moti
                 <td><span class="badge-estado estado-<?= h($r['estado']) ?>"><?= h(estado_reclamo_label($r['estado'])) ?></span></td>
                 <td style="color:var(--muted);"><?= h($r['asignado_nombre'] ?? 'Sin asignar') ?></td>
                 <td style="color:var(--muted);"><?= in_array($r['estado'], ['resuelto','rechazado'], true) ? '—' : ($dias . ' d') ?></td>
-                <td style="text-align:right;"><a href="reclamo_detalle.php?id=<?= $r['id'] ?>" class="icon-btn" title="Gestionar reclamo">&#128065;</a></td>
+                <td style="text-align:right;"><a href="reclamo_detalle.php?id=<?= $r['id'] ?>" class="icon-btn" title="Gestionar reclamo"><?= ui_icon('eye') ?></a></td>
             </tr>
         <?php endforeach; ?>
         <?php if (!$reclamos): ?>

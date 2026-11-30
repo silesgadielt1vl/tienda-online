@@ -28,7 +28,7 @@ function pedido_crear(array $usuario, array $datosEntrega, ?string $cuponCodigo,
 {
     $carritoId = carrito_obtener_o_crear_id();
 
-    $itemsCarrito = db()->prepare('SELECT variante_id, cantidad FROM carrito_items WHERE carrito_id = ?');
+    $itemsCarrito = db()->prepare('SELECT variante_id, cantidad FROM carrito_items WHERE carrito_id = ? ORDER BY variante_id ASC');
     $itemsCarrito->execute([$carritoId]);
     $items = $itemsCarrito->fetchAll();
 
@@ -261,7 +261,7 @@ function pedido_cancelar(int $pedido_id, ?int $usuario_id, string $motivo, strin
         $stmt->execute([$pedido_id]);
         $pedido = $stmt->fetch();
 
-        if (!$pedido || in_array($pedido['estado'], ['cancelado', 'entregado'], true)) {
+        if (!$pedido || in_array($pedido['estado'], ['cancelado', 'entregado', 'preparado'], true)) {
             $pdo->rollBack();
             return false;
         }

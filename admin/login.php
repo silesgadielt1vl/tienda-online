@@ -29,16 +29,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Backoffice - TuTienda</title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
+<script src="<?= BASE_URL ?>/assets/js/theme.js?v=20261129c"></script>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261129c">
 </head>
-<body style="background:#EEF2F7;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;">
-<div style="width:100%;max-width:420px;">
+<body style="background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;">
+<div style="width:100%;max-width:430px;">
     <form method="post" class="card" style="padding:32px;box-shadow:var(--shadow-md);">
         <?= csrf_field() ?>
         <input type="hidden" name="next" value="<?= h($next) ?>">
-        <div style="margin-bottom:4px;">
-            <strong style="font-size:1.35rem;color:var(--primary);font-weight:800;">TuTienda</strong>
-            <span style="color:var(--muted);font-size:.9rem;margin-left:4px;">backoffice</span>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <div>
+                <strong style="font-size:1.35rem;color:var(--primary);font-weight:800;">TuTienda</strong>
+                <span style="color:var(--muted);font-size:.9rem;margin-left:4px;">backoffice</span>
+            </div>
+            <?= render_theme_toggle() ?>
         </div>
         <p style="margin:0 0 22px;color:var(--muted);font-size:.86rem;">Acceso solo para personal autorizado.</p>
 

@@ -14,6 +14,12 @@ $monto = $params['monto'] ?? '';
 $resultado = $params['resultado'] ?? '';
 $eventoId = $params['evento_id'] ?? '';
 $firma = $params['firma'] ?? '';
+$delay = max(0, min(8, (int)($params['delay'] ?? 0)));
+
+if ($delay > 0) {
+    ignore_user_abort(true);
+    sleep($delay);
+}
 
 $destino = BASE_URL . '/pago/notificar.php';
 $body = http_build_query([
@@ -30,7 +36,6 @@ curl_setopt_array($ch, [
 ]);
 $respuesta = curl_exec($ch);
 $error = curl_error($ch);
-curl_close($ch);
 
 if ($respuesta === false) {
     echo json_encode(['ok' => false, 'mensaje' => 'No se pudo contactar a la tienda: ' . $error]);

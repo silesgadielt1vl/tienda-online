@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/configuracion.php';
-$titulo = 'Configuración';
-$seccion_activa = 'configuracion.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('config.abm');
 
 $tab = $_GET['tab'] ?? 'envios';
@@ -22,12 +20,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nombre = trim($_POST['nombre'] ?? '');
         $cpDesde = (int)$_POST['cp_desde'];
         $cpHasta = (int)$_POST['cp_hasta'];
-        $estandar = (float)$_POST['tarifa_estandar'];
-        $express = (float)$_POST['tarifa_express'];
+        $estandar = max(0, (float)$_POST['tarifa_estandar']);
+        $express = max(0, (float)$_POST['tarifa_express']);
         $plazoEst = trim($_POST['plazo_estandar'] ?? '3-5 días');
         $plazoExp = trim($_POST['plazo_express'] ?? '1-2 días');
         $activa = isset($_POST['activa']) ? 1 : 0;
-        if ($nombre !== '' && $cpDesde <= $cpHasta) {
+        if ($nombre === '') {
+            flash_set('error', 'Ingresá un nombre para la zona.');
+        } elseif ($cpDesde > $cpHasta) {
+            flash_set('error', 'El código postal "desde" no puede ser mayor que "hasta".');
+        } else {
             if ($zid > 0) {
                 db()->prepare('UPDATE zonas_envio SET nombre=?, cp_desde=?, cp_hasta=?, tarifa_estandar=?, tarifa_express=?, plazo_estandar=?, plazo_express=?, activa=? WHERE id=?')
                     ->execute([$nombre, $cpDesde, $cpHasta, $estandar, $express, $plazoEst, $plazoExp, $activa, $zid]);
@@ -60,6 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('configuracion.php?tab=' . $tab);
 }
 
+$titulo = 'Configuración';
+$seccion_activa = 'configuracion.php';
+require __DIR__ . '/_layout_top.php';
+
 $zonas = zonas_envio_listar(false);
 $motivosCancel = motivos_cancelacion_listar(false);
 $motivosReclamo = motivos_reclamo_listar(false);
@@ -73,7 +79,7 @@ $resPrueba = $cpPrueba !== '' ? calcular_envio_detallado($cpPrueba) : null;
         <div class="page-kicker">Sistema &rsaquo; Configuración</div>
         <h1 class="page-title">Configuración</h1>
     </div>
-    <button type="button" class="btn btn-primario" onclick="document.getElementById('modal-zona').classList.add('open')">+ Nueva zona</button>
+    <button type="button" class="btn btn-primario" onclick="nuevaZona()">+ Nueva zona</button>
 </div>
 
 <div class="admin-tabs">
@@ -101,7 +107,7 @@ $resPrueba = $cpPrueba !== '' ? calcular_envio_detallado($cpPrueba) : null;
                         <td style="color:var(--muted);"><?= $z['activa'] ? h($z['plazo_estandar']) : '—' ?></td>
                         <td><span class="pill <?= $z['activa'] ? 'pill-success' : 'pill-neutral' ?>"><?= $z['activa'] ? 'Activa' : 'Inactiva' ?></span></td>
                         <td style="text-align:right;">
-                            <button type="button" class="icon-btn" onclick='editarZona(<?= json_encode($z) ?>)' title="Editar">&#9998;</button>
+                            <button type="button" class="icon-btn" onclick='editarZona(<?= json_encode($z) ?>)' title="Editar"><?= ui_icon('edit') ?></button>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -116,7 +122,7 @@ $resPrueba = $cpPrueba !== '' ? calcular_envio_detallado($cpPrueba) : null;
                 <input type="text" name="cp_test" class="form-control" style="width:140px;" value="<?= h($cpPrueba) ?>" placeholder="CP">
                 <button type="submit" class="btn btn-outline-primary">Calcular</button>
                 <?php if ($resPrueba && $resPrueba['ok']): ?>
-                <div style="background:#F8FAFC;border-radius:8px;padding:8px 14px;font-size:.86rem;">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:.86rem;">
                     <strong><?= h($resPrueba['zona']['nombre']) ?></strong><br>
                     Estándar <?= money($resPrueba['opciones']['estandar']['costo']) ?> &middot; Express <?= money($resPrueba['opciones']['express']['costo']) ?>
                 </div>
@@ -124,6 +130,24 @@ $resPrueba = $cpPrueba !== '' ? calcular_envio_detallado($cpPrueba) : null;
                     <span style="color:var(--danger);font-size:.86rem;"><?= h($resPrueba['error']) ?></span>
                 <?php endif; ?>
             </form>
+        </div>
+
+        <?php elseif ($tab === 'pedidos'): ?>
+        <div class="card">
+            <h3 class="card-title">Reglas operativas de pedidos y stock</h3>
+            <p style="font-size:.88rem;color:var(--text-secondary);margin:0 0 14px;">
+                Los parámetros del panel derecho controlan automáticamente el comportamiento de la tienda y del inventario:
+            </p>
+            <ul style="margin:0;padding-left:18px;color:var(--text-secondary);line-height:1.8;font-size:.88rem;">
+                <li><strong>Reserva de stock:</strong> los pedidos en <em>Pendiente de pago</em> vencen a los <strong><?= h(config_obtener('minutos_reserva_stock', (string)MINUTOS_RESERVA_STOCK)) ?> minutos</strong>, se cancelan automáticamente y reponen stock una sola vez.</li>
+                <li><strong>Umbral de stock crítico:</strong> las variantes activas con stock igual o inferior a <strong><?= h(config_obtener('stock_critico_umbral', (string)STOCK_CRITICO_UMBRAL)) ?> unidades</strong> (o el mínimo del artículo) generan alerta en Resumen e Inventario.</li>
+                <li><strong>Plazo de respuesta a reclamos:</strong> se informa al cliente un objetivo de <strong><?= h(config_obtener('reclamos_plazo_respuesta', '48')) ?> hs hábiles</strong>.</li>
+            </ul>
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;">
+                <a href="cron/cancelar_pendientes.php" target="_blank" class="btn btn-secundario btn-sm">Ejecutar vencimiento ahora</a>
+                <a href="cron/reconciliar_pagos.php" target="_blank" class="btn btn-secundario btn-sm">Conciliar pagos pendientes</a>
+                <a href="cron/reintentar_notificaciones.php" target="_blank" class="btn btn-secundario btn-sm">Reintentar cola de mails</a>
+            </div>
         </div>
 
         <?php elseif ($tab === 'cancelacion'): ?>
@@ -254,6 +278,19 @@ $resPrueba = $cpPrueba !== '' ? calcular_envio_detallado($cpPrueba) : null;
 </div>
 
 <script>
+function nuevaZona() {
+    document.getElementById('z-titulo').textContent = 'Nueva zona de envío';
+    document.getElementById('z-id').value = 0;
+    document.getElementById('z-nombre').value = '';
+    document.getElementById('z-desde').value = '';
+    document.getElementById('z-hasta').value = '';
+    document.getElementById('z-est').value = '';
+    document.getElementById('z-exp').value = '';
+    document.getElementById('z-pest').value = '3-5 días';
+    document.getElementById('z-pexp').value = '1-2 días';
+    document.getElementById('z-activa').checked = true;
+    document.getElementById('modal-zona').classList.add('open');
+}
 function editarZona(z) {
     document.getElementById('z-titulo').textContent = 'Editar zona';
     document.getElementById('z-id').value = z.id;

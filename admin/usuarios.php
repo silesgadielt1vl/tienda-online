@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
-$titulo = 'Usuarios internos y roles';
-$seccion_activa = 'usuarios.php';
-require __DIR__ . '/_layout_top.php';
+require_once __DIR__ . '/_init.php';
 require_permiso('usuarios.abm');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -39,8 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id === (int)$usuarioAdmin['id']) {
             flash_set('error', 'No podés desactivar tu propia cuenta.');
         } else {
-            db()->prepare('UPDATE usuarios SET activo = 1 - activo WHERE id = ?')->execute([$id]);
-            flash_set('success', 'Estado del usuario actualizado.');
+            $upd = db()->prepare("UPDATE usuarios u JOIN roles r ON r.id = u.rol_id SET u.activo = 1 - u.activo WHERE u.id = ? AND r.nombre IN ('administrador','operador')");
+            $upd->execute([$id]);
+            flash_set($upd->rowCount() > 0 ? 'success' : 'error', $upd->rowCount() > 0 ? 'Estado del usuario actualizado.' : 'Usuario interno no encontrado.');
         }
     } elseif ($accion === 'guardar_permisos') {
         $operadorRolId = (int)db()->query("SELECT id FROM roles WHERE nombre = 'operador'")->fetchColumn();
@@ -56,13 +54,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('usuarios.php');
 }
 
+$titulo = 'Usuarios internos y roles';
+$seccion_activa = 'usuarios.php';
+require __DIR__ . '/_layout_top.php';
+
 $internos = db()->query(
     "SELECT u.*, r.nombre AS rol FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE r.nombre IN ('administrador','operador') ORDER BY r.id, u.nombre"
 )->fetchAll();
 
 $permisos = db()->query('SELECT * FROM permisos ORDER BY orden, id')->fetchAll();
 $opRolId = (int)db()->query("SELECT id FROM roles WHERE nombre = 'operador'")->fetchColumn();
-$opPerms = array_flip(db()->query("SELECT permiso_id FROM rol_permisos WHERE rol_id = $opRolId")->fetchAll(PDO::FETCH_COLUMN));
+$opStmt = db()->prepare('SELECT permiso_id FROM rol_permisos WHERE rol_id = ?');
+$opStmt->execute([$opRolId]);
+$opPerms = array_flip($opStmt->fetchAll(PDO::FETCH_COLUMN));
 ?>
 
 <div class="page-head">

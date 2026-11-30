@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/mailer.php';
-$titulo = 'Cola de notificaciones';
-$seccion_activa = 'notificaciones.php';
-require __DIR__ . '/_layout_top.php';
 require_role(['administrador']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -16,6 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect('notificaciones.php');
 }
+
+$titulo = 'Cola de notificaciones';
+$seccion_activa = 'notificaciones.php';
+require __DIR__ . '/_layout_top.php';
 
 $est = trim($_GET['estado'] ?? '');
 $tipo = trim($_GET['tipo'] ?? '');
@@ -95,13 +97,18 @@ $fallidos = (int)db()->query("SELECT COUNT(*) FROM notificaciones WHERE estado='
         ?>
             <tr>
                 <td style="color:var(--muted);"><?= date('d/m H:i', strtotime($n['created_at'])) ?></td>
-                <td><strong><?= h($n['asunto']) ?></strong></td>
+                <td>
+                    <strong><?= h($n['asunto']) ?></strong>
+                    <?php if (!empty($n['ultimo_error']) && $n['estado'] !== 'enviado'): ?>
+                        <div style="font-size:.76rem;color:var(--danger);margin-top:2px;"><?= h($n['ultimo_error']) ?></div>
+                    <?php endif; ?>
+                </td>
                 <td><?= h($n['para_email']) ?></td>
                 <td><?= h($ref) ?></td>
                 <td><span class="pill <?= $cls ?>"><?= $lbl ?></span></td>
                 <td><?= (int)$n['intentos'] ?></td>
                 <td style="text-align:right;white-space:nowrap;">
-                    <button type="button" class="icon-btn" title="Ver contenido del correo" onclick="verMail(<?= $n['id'] ?>)">&#128065;</button>
+                    <button type="button" class="icon-btn" title="Ver contenido del correo" onclick="verMail(<?= $n['id'] ?>)"><?= ui_icon('eye') ?></button>
                     <?php if ($n['estado'] !== 'enviado'): ?>
                     <form method="post" style="display:inline;margin-left:4px;">
                         <?= csrf_field() ?>

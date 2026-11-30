@@ -54,13 +54,13 @@ require __DIR__ . '/../header.php';
                 <a href="<?= BASE_URL ?>/cuenta/reclamo.php" class="btn btn-outline-primary">Iniciar un reclamo</a>
             </div>
         <?php else: ?>
-        <div style="display:grid;grid-template-columns:280px 1fr;gap:20px;align-items:start;">
+        <div class="reclamos-split">
             <div style="display:flex;flex-direction:column;gap:10px;">
                 <?php foreach ($reclamos as $r):
                     $num = $r['numero'] ?: generar_numero_reclamo((int)$r['id']);
                     $active = $reclamoActivo && (int)$reclamoActivo['id'] === (int)$r['id'];
                 ?>
-                <a href="?id=<?= $r['id'] ?>" class="card" style="padding:14px 16px;text-decoration:none;border-color:<?= $active ? 'var(--primary)' : 'var(--border)' ?>;background:<?= $active ? 'var(--primary-light)' : '#fff' ?>;">
+                <a href="?id=<?= $r['id'] ?>" class="card" style="padding:14px 16px;text-decoration:none;border-color:<?= $active ? 'var(--primary)' : 'var(--border)' ?>;background:<?= $active ? 'var(--primary-light)' : 'var(--surface)' ?>;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
                         <strong style="color:var(--text);">#<?= h($num) ?></strong>
                         <span class="badge-estado estado-<?= h($r['estado']) ?>"><?= h(estado_reclamo_label($r['estado'])) ?></span>
@@ -121,11 +121,11 @@ require __DIR__ . '/../header.php';
                     <?= csrf_field() ?>
                     <input type="text" name="mensaje" class="form-control" placeholder="Escribí tu mensaje..." style="flex:1;">
                     <label class="btn btn-secundario btn-sm" title="Adjuntar foto" style="margin:0;">
-                        &#128228;<input type="file" name="adjunto" accept="image/*" style="display:none;">
+                        <?= ui_icon('upload') ?><input type="file" name="adjunto" accept="image/*" style="display:none;">
                     </label>
                     <button type="submit" class="btn btn-primario">Enviar</button>
                 </form>
-                <div style="background:#F8FAFC;border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--muted);margin-top:12px;">
+                <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--muted);margin-top:12px;">
                     <strong>Resolución:</strong> se informará acá y por correo cuando el reclamo se cierre.
                 </div>
                 <?php else: ?>

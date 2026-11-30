@@ -5,7 +5,7 @@ require_once __DIR__ . '/helpers.php';
  * Configuración dinámica del sistema (zonas de envío por CP, parámetros generales,
  * motivos de cancelación y reclamo). Respalda las pantallas de Configuración y Checkout.
  */
-function config_obtener(string $clave, string $default = ''): string
+function &_config_cache(): array
 {
     static $cache = null;
     if ($cache === null) {
@@ -18,6 +18,12 @@ function config_obtener(string $clave, string $default = ''): string
             // Si aún no existe la tabla, usar defaults
         }
     }
+    return $cache;
+}
+
+function config_obtener(string $clave, string $default = ''): string
+{
+    $cache = &_config_cache();
     return $cache[$clave] ?? $default;
 }
 
@@ -26,6 +32,8 @@ function config_guardar(string $clave, string $valor): void
     db()->prepare(
         'INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON DUPLICATE KEY UPDATE valor = VALUES(valor)'
     )->execute([$clave, $valor]);
+    $cache = &_config_cache();
+    $cache[$clave] = $valor;
 }
 
 function zonas_envio_listar(bool $soloActivas = false): array

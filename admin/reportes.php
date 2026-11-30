@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/reportes.php';
-$titulo = 'Reportes';
-$seccion_activa = 'reportes.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('reportes.ver');
 
 $periodo = $_GET['periodo'] ?? '6m';
@@ -25,14 +23,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="reportes_tutienda.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Sección', 'Concepto', 'Cantidad / Pedidos', 'Importe / Stock']);
-    foreach ($ventasDia as $v) fputcsv($out, ['Ventas por día', $v['fecha'], $v['cantidad_pedidos'], $v['total_vendido']]);
-    foreach ($topProductos as $p) fputcsv($out, ['Más vendidos', $p['nombre_producto'], $p['unidades'], $p['total']]);
-    foreach ($ventasPorTalle as $t) fputcsv($out, ['Ventas por talle', $t['talle'], $t['unidades'], '']);
-    foreach ($stockCritico as $s) fputcsv($out, ['Stock crítico', $s['producto'] . ' (' . $s['talle'] . ' ' . $s['color'] . ')', $s['stock'], '']);
+    fputcsv($out, ['Sección', 'Concepto', 'Cantidad / Pedidos', 'Importe / Stock'], ',', '"', '');
+    foreach ($ventasDia as $v) fputcsv($out, ['Ventas por día', $v['fecha'], $v['cantidad_pedidos'], $v['total_vendido']], ',', '"', '');
+    foreach ($topProductos as $p) fputcsv($out, ['Más vendidos', $p['nombre_producto'], $p['unidades'], $p['total']], ',', '"', '');
+    foreach ($ventasPorTalle as $t) fputcsv($out, ['Ventas por talle', $t['talle'], $t['unidades'], ''], ',', '"', '');
+    foreach ($stockCritico as $s) fputcsv($out, ['Stock crítico', $s['producto'] . ' (' . $s['talle'] . ' ' . $s['color'] . ')', $s['stock'], ''], ',', '"', '');
     fclose($out);
     exit;
 }
+
+$titulo = 'Reportes';
+$seccion_activa = 'reportes.php';
+require __DIR__ . '/_layout_top.php';
 
 $serieVentas = $periodo === '30d'
     ? array_map(fn($r) => ['label' => date('d/m', strtotime($r['fecha'])), 'total' => (float)$r['total_vendido']], $ventasDia)

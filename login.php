@@ -56,7 +56,7 @@ require __DIR__ . '/header.php';
             ¿No tenés cuenta? <a href="<?= BASE_URL ?>/registro.php" style="font-weight:600;">Creá tu cuenta</a>
         </p>
     </form>
-    <div class="card" style="margin-top:14px;padding:12px 16px;font-size:.8rem;color:var(--muted);background:#F8FAFC;">
+    <div class="card" style="margin-top:14px;padding:12px 16px;font-size:.8rem;color:var(--muted);background:var(--surface-alt);">
         <strong>Cuentas de prueba</strong> (clave <code>123456</code>):<br>
         Cliente: <code>cliente@tutienda.local</code> &middot; Admin: <code>admin@tutienda.local</code>
     </div>

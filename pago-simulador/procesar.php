@@ -36,7 +36,8 @@ $delayMs = $delaySeg > 0 ? ($delaySeg * 1000) : 350;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PagoSim - Procesando</title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
+<script src="<?= BASE_URL ?>/assets/js/theme.js?v=20261129c"></script>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261129c">
 </head>
 <body>
 <div style="background:#F59E0B;color:#fff;text-align:center;padding:8px;font-weight:700;font-size:.78rem;">ENTORNO DE PRUEBAS &middot; NO SE PROCESA DINERO REAL</div>
@@ -75,8 +76,10 @@ const params = new URLSearchParams({
     firma: <?= json_encode($firma) ?>,
 });
 
-function enviarWebhook() {
-    fetch('<?= BASE_URL ?>/pago-simulador/webhook_enviar.php?' + params.toString(), { method: 'POST', keepalive: true })
+function enviarWebhook(delayServer = 0) {
+    const p = new URLSearchParams(params);
+    if (delayServer > 0) p.set('delay', String(delayServer));
+    fetch('<?= BASE_URL ?>/pago-simulador/webhook_enviar.php?' + p.toString(), { method: 'POST', keepalive: true })
         .then(r => r.json()).then(d => {
             const el = document.getElementById('estado-webhook');
             el.className = 'alert ' + (d.ok ? 'alert-success' : 'alert-error');
@@ -90,17 +93,20 @@ const noNotificar = <?= $noNotificar ? 'true' : 'false' ?>;
 const duplicar = <?= $duplicar ? 'true' : 'false' ?>;
 const ordenInvertido = <?= $ordenInvertido ? 'true' : 'false' ?>;
 const delayMs = <?= (int)$delayMs ?>;
+const delaySeg = <?= (int)$delaySeg ?>;
 const returnUrl = <?= json_encode($return) ?>;
 
 if (ordenInvertido) {
     if (!noNotificar) {
-        setTimeout(() => { enviarWebhook(); if (duplicar) setTimeout(enviarWebhook, 900); }, Math.max(2000, delayMs));
+        const espera = Math.max(2, delaySeg);
+        enviarWebhook(espera);
+        if (duplicar) enviarWebhook(espera + 1);
     }
     setTimeout(() => { window.location.href = returnUrl; }, 350);
 } else if (!noNotificar) {
     setTimeout(() => {
-        enviarWebhook();
-        if (duplicar) setTimeout(enviarWebhook, 900);
+        enviarWebhook(0);
+        if (duplicar) setTimeout(() => enviarWebhook(0), 900);
         setTimeout(() => { window.location.href = returnUrl; }, duplicar ? 1500 : 600);
     }, delayMs);
 }

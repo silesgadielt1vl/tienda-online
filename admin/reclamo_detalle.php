@@ -1,19 +1,12 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/reclamos.php';
-$titulo = 'Detalle del reclamo';
-$seccion_activa = 'reclamos.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('reclamos.gestionar');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $reclamo = reclamo_obtener($id);
-if (!$reclamo) {
-    echo '<div class="card">Reclamo no encontrado. <a href="reclamos.php">Volver</a></div>';
-    require __DIR__ . '/_layout_bottom.php';
-    exit;
-}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($reclamo && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $accion = $_POST['accion'] ?? '';
     if ($accion === 'enviar_mensaje') {
@@ -24,19 +17,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set($res['ok'] ? 'success' : 'error', $res['ok'] ? ($interno ? 'Nota interna agregada.' : 'Respuesta enviada al cliente.') : $res['error']);
     } elseif ($accion === 'actualizar_gestion') {
         $est = $_POST['estado'] ?? $reclamo['estado'];
+        if (!in_array($est, ['abierto', 'en_proceso', 'resuelto', 'rechazado'], true)) {
+            $est = $reclamo['estado'];
+        }
         $asig = ($_POST['asignado_a'] ?? '') !== '' ? (int)$_POST['asignado_a'] : null;
         $prio = $_POST['prioridad'] ?? 'normal';
+        if (!in_array($prio, ['baja', 'normal', 'alta'], true)) {
+            $prio = 'normal';
+        }
+        $cambioEstado = ($est !== $reclamo['estado']);
         db()->prepare('UPDATE reclamos SET estado = ?, asignado_a = ?, prioridad = ? WHERE id = ?')->execute([$est, $asig, $prio, $id]);
+        if ($cambioEstado) {
+            $recAct = reclamo_obtener($id);
+            mail_reclamo_actualizado($recAct, 'Tu reclamo ' . $recAct['numero'] . ' cambió de estado a: ' . estado_reclamo_label($est) . '.');
+        }
         flash_set('success', 'Gestión del reclamo actualizada.');
     } elseif ($accion === 'resolver') {
         $resultado = $_POST['resultado'] ?? 'Cambio de producto';
         $estadoFin = ($resultado === 'Rechazado (sin lugar)') ? 'rechazado' : 'resuelto';
         $detalle = trim($_POST['detalle'] ?? '');
-        $cancelar = isset($_POST['reponer_stock']);
+        $cancelar = isset($_POST['reponer_stock']) && tiene_permiso('pedidos.cancelar');
         reclamo_resolver($id, (int)$usuarioAdmin['id'], $estadoFin, $resultado, $detalle, $cancelar);
         flash_set('success', 'Reclamo resuelto y cliente notificado.');
     }
     redirect('reclamo_detalle.php?id=' . $id);
+}
+
+$titulo = 'Detalle del reclamo';
+$seccion_activa = 'reclamos.php';
+require __DIR__ . '/_layout_top.php';
+
+if (!$reclamo) {
+    echo '<div class="card">Reclamo no encontrado. <a href="reclamos.php">Volver</a></div>';
+    require __DIR__ . '/_layout_bottom.php';
+    exit;
 }
 
 $reclamo = reclamo_obtener($id);
@@ -87,8 +101,8 @@ $num = $reclamo['numero'] ?: generar_numero_reclamo($id);
             <input type="hidden" name="id" value="<?= $id ?>">
             <div style="display:flex;gap:8px;align-items:center;">
                 <input type="text" name="mensaje" class="form-control" placeholder="Escribí respuesta al cliente..." style="flex:1;">
-                <label class="btn btn-secundario btn-sm" style="margin:0;">
-                    &#128228;<input type="file" name="adjunto" accept="image/*" style="display:none;">
+                <label class="btn btn-secundario btn-sm" style="margin:0;" title="Adjuntar imagen">
+                    <?= ui_icon('upload') ?><input type="file" name="adjunto" accept="image/*" style="display:none;">
                 </label>
                 <button type="submit" class="btn btn-primario">Enviar</button>
             </div>
@@ -151,9 +165,11 @@ $num = $reclamo['numero'] ?: generar_numero_reclamo($id);
                 <label class="form-label">Detalle</label>
                 <textarea name="detalle" class="form-control" rows="3" placeholder="Se coordina cambio o cancelación..."><?= h($reclamo['respuesta_admin'] ?? '') ?></textarea>
             </div>
+            <?php if (tiene_permiso('pedidos.cancelar') && in_array($reclamo['pedido_estado'], ['pendiente_pago', 'pagado'], true)): ?>
             <label style="display:flex;align-items:center;gap:8px;font-size:.84rem;margin-bottom:14px;cursor:pointer;">
                 <input type="checkbox" name="reponer_stock" value="1"> Cancelar pedido y reponer stock (idempotente)
             </label>
+            <?php endif; ?>
             <button type="submit" class="btn btn-exito btn-block">Resolver y notificar al cliente</button>
         </form>
 

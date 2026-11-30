@@ -23,8 +23,11 @@ function pago_procesar_notificacion(array $payload): array
     $eventoId      = trim($payload['evento_id'] ?? '');
     $firmaRecibida = trim($payload['firma'] ?? '');
 
-    if ($pedidoNumero === '' || $resultado === '' || $eventoId === '' || $firmaRecibida === '') {
+    if ($pedidoNumero === '' || $resultado === '' || $monto === '' || $eventoId === '' || $firmaRecibida === '') {
         return ['ok' => false, 'http' => 400, 'mensaje' => 'Faltan campos obligatorios.'];
+    }
+    if (!in_array($resultado, ['aprobado', 'rechazado', 'pendiente'], true)) {
+        return ['ok' => false, 'http' => 400, 'mensaje' => 'Resultado de pago inválido.'];
     }
 
     $pedido = pedido_obtener_por_numero($pedidoNumero);
@@ -49,7 +52,7 @@ function pago_procesar_notificacion(array $payload): array
         return ['ok' => false, 'http' => 401, 'mensaje' => 'Firma HMAC inválida. Se ignora la notificación.'];
     }
 
-    if ($monto !== '' && abs((float)$monto - (float)$pedido['total']) > 0.01) {
+    if (!is_numeric($monto) || abs((float)$monto - (float)$pedido['total']) > 0.01) {
         db()->prepare('UPDATE pago_eventos SET procesado = 0 WHERE evento_externo_id = ?')->execute([$eventoId]);
         return ['ok' => false, 'http' => 409, 'mensaje' => 'El importe notificado no coincide con el total del pedido.'];
     }
@@ -64,36 +67,58 @@ function pago_procesar_notificacion(array $payload): array
 function pago_aplicar_resultado(array $pedido, string $resultado, string $referenciaExterna): string
 {
     $pdo = db();
+    $enviarMail = false;
+    $mensaje = 'Pago sigue pendiente, sin cambios.';
 
-    if ($resultado === 'aprobado') {
-        if ($pedido['estado_pago'] === 'aprobado') {
-            return 'El pedido ya estaba marcado como pagado (idempotente, no se repite).';
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT * FROM pedidos WHERE id = ? FOR UPDATE');
+        $lock->execute([$pedido['id']]);
+        $pedidoActual = $lock->fetch();
+        if (!$pedidoActual) {
+            $pdo->rollBack();
+            return 'El pedido no existe.';
         }
-        if ($pedido['estado'] === 'cancelado') {
-            return 'El pedido ya estaba cancelado cuando llegó la aprobación; requiere revisión manual.';
-        }
-        $pdo->prepare('UPDATE pedidos SET estado_pago = "aprobado", estado = "pagado" WHERE id = ?')->execute([$pedido['id']]);
-        $pdo->prepare('INSERT INTO pedido_historial_estados (pedido_id, estado, usuario_id, origen, comentario) VALUES (?, "pagado", NULL, "sistema", "Pago aprobado por la pasarela (notificación verificada)")')
-            ->execute([$pedido['id']]);
-        $pdo->prepare('INSERT INTO pagos (pedido_id, monto, estado, referencia_externa, manual) VALUES (?, ?, "aprobado", ?, 0)')
-            ->execute([$pedido['id'], $pedido['total'], $referenciaExterna]);
 
+        if ($resultado === 'aprobado') {
+            if ($pedidoActual['estado_pago'] === 'aprobado') {
+                $pdo->commit();
+                return 'El pedido ya estaba marcado como pagado (idempotente, no se repite).';
+            }
+            if ($pedidoActual['estado'] === 'cancelado') {
+                $pdo->commit();
+                return 'El pedido ya estaba cancelado cuando llegó la aprobación; requiere revisión manual.';
+            }
+            $pdo->prepare('UPDATE pedidos SET estado_pago = "aprobado", estado = "pagado" WHERE id = ?')->execute([$pedidoActual['id']]);
+            $pdo->prepare('INSERT INTO pedido_historial_estados (pedido_id, estado, usuario_id, origen, comentario) VALUES (?, "pagado", NULL, "sistema", "Pago aprobado por la pasarela (notificación verificada)")')
+                ->execute([$pedidoActual['id']]);
+            $pdo->prepare('INSERT INTO pagos (pedido_id, monto, estado, referencia_externa, manual) VALUES (?, ?, "aprobado", ?, 0)')
+                ->execute([$pedidoActual['id'], $pedidoActual['total'], $referenciaExterna]);
+            $enviarMail = true;
+            $mensaje = 'Pago aprobado y aplicado al pedido.';
+        } elseif ($resultado === 'rechazado') {
+            if ($pedidoActual['estado_pago'] === 'aprobado') {
+                $pdo->commit();
+                return 'Llegó un rechazo tardío pero el pedido ya estaba pagado; se ignora.';
+            }
+            $pdo->prepare('UPDATE pedidos SET estado_pago = "rechazado" WHERE id = ?')->execute([$pedidoActual['id']]);
+            $pdo->prepare('INSERT INTO pagos (pedido_id, monto, estado, referencia_externa, manual) VALUES (?, ?, "rechazado", ?, 0)')
+                ->execute([$pedidoActual['id'], $pedidoActual['total'], $referenciaExterna]);
+            $mensaje = 'Pago rechazado registrado. El pedido sigue pendiente de pago hasta que venza la reserva o el cliente reintente.';
+        }
+        $pdo->commit();
+    } catch (\Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    if ($enviarMail) {
         $pedidoActualizado = pedido_obtener_por_id((int)$pedido['id']);
         mail_cambio_estado_pedido($pedidoActualizado, 'Pagado');
-        return 'Pago aprobado y aplicado al pedido.';
     }
-
-    if ($resultado === 'rechazado') {
-        if ($pedido['estado_pago'] === 'aprobado') {
-            return 'Llegó un rechazo tardío pero el pedido ya estaba pagado; se ignora.';
-        }
-        $pdo->prepare('UPDATE pedidos SET estado_pago = "rechazado" WHERE id = ?')->execute([$pedido['id']]);
-        $pdo->prepare('INSERT INTO pagos (pedido_id, monto, estado, referencia_externa, manual) VALUES (?, ?, "rechazado", ?, 0)')
-            ->execute([$pedido['id'], $pedido['total'], $referenciaExterna]);
-        return 'Pago rechazado registrado. El pedido sigue pendiente de pago hasta que venza la reserva o el cliente reintente.';
-    }
-
-    return 'Pago sigue pendiente, sin cambios.';
+    return $mensaje;
 }
 
 /** Permite al administrador marcar manualmente un pago como aprobado */

@@ -109,7 +109,7 @@ function catalogo_buscar(array $filtros, int $pagina = 1, int $porPagina = 12): 
     $productos = $stmt->fetchAll();
 
     foreach ($productos as &$prod) {
-        $desc = descuento_vigente_para_producto((int)$prod['id'], $prod['categoria_id'] !== null ? (int)$prod['categoria_id'] : null);
+        $desc = descuento_vigente_para_producto((int)$prod['id'], $prod['categoria_id'] !== null ? (int)$prod['categoria_id'] : null, (float)$prod['precio']);
         $prod['descuento'] = $desc;
         if ($desc) {
             $rebaja = $desc['tipo'] === 'porcentaje'
@@ -160,7 +160,7 @@ function producto_obtener(int $id): ?array
     if (!$p) {
         return null;
     }
-    $desc = descuento_vigente_para_producto($id, $p['categoria_id'] !== null ? (int)$p['categoria_id'] : null);
+    $desc = descuento_vigente_para_producto($id, $p['categoria_id'] !== null ? (int)$p['categoria_id'] : null, (float)$p['precio']);
     $p['descuento'] = $desc;
     if ($desc) {
         $rebaja = $desc['tipo'] === 'porcentaje'

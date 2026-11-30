@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
-$titulo = 'Cupones y descuentos';
-$seccion_activa = 'cupones.php';
-require __DIR__ . '/_layout_top.php';
+require_once __DIR__ . '/_init.php';
 require_permiso('promociones.abm');
 
 $tab = ($_GET['tab'] ?? 'cupones') === 'descuentos' ? 'descuentos' : 'cupones';
@@ -16,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $codigo = strtoupper(trim($_POST['codigo'] ?? ''));
         $tipo = ($_POST['tipo'] ?? 'porcentaje') === 'monto' ? 'monto' : 'porcentaje';
         $valor = (float)($_POST['valor'] ?? 0);
-        $tope = ($_POST['tope_descuento'] ?? '') !== '' ? (float)$_POST['tope_descuento'] : null;
+        $tope = ($_POST['tope_descuento'] ?? '') !== '' ? max(0, (float)$_POST['tope_descuento']) : null;
         $desde = $_POST['fecha_inicio'] ?? date('Y-m-d');
         $hasta = $_POST['fecha_fin'] ?? date('Y-m-d', strtotime('+30 days'));
         $usosMax = max(1, (int)($_POST['usos_max'] ?? 1));
@@ -25,17 +22,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($codigo === '' || $valor <= 0) {
             flash_set('error', 'Código y valor (> 0) son obligatorios.');
-        } elseif ($id > 0) {
-            db()->prepare(
-                'UPDATE cupones SET codigo=?, tipo=?, valor=?, tope_descuento=?, fecha_inicio=?, fecha_fin=?, usos_max=?, monto_minimo=?, un_uso_por_usuario=? WHERE id=?'
-            )->execute([$codigo, $tipo, $valor, $tope, $desde, $hasta, $usosMax, $minimo, $unUso, $id]);
-            flash_set('success', 'Cupón actualizado.');
+        } elseif ($tipo === 'porcentaje' && $valor > 100) {
+            flash_set('error', 'Un cupón porcentual no puede superar el 100%.');
+        } elseif ($desde > $hasta) {
+            flash_set('error', 'La fecha "Vigente desde" no puede ser posterior a "Vigente hasta".');
         } else {
-            db()->prepare(
-                'INSERT INTO cupones (codigo, tipo, valor, tope_descuento, fecha_inicio, fecha_fin, usos_max, monto_minimo, un_uso_por_usuario, activo)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
-            )->execute([$codigo, $tipo, $valor, $tope, $desde, $hasta, $usosMax, $minimo, $unUso]);
-            flash_set('success', 'Cupón creado.');
+            try {
+                if ($id > 0) {
+                    db()->prepare(
+                        'UPDATE cupones SET codigo=?, tipo=?, valor=?, tope_descuento=?, fecha_inicio=?, fecha_fin=?, usos_max=?, monto_minimo=?, un_uso_por_usuario=? WHERE id=?'
+                    )->execute([$codigo, $tipo, $valor, $tope, $desde, $hasta, $usosMax, $minimo, $unUso, $id]);
+                    flash_set('success', 'Cupón actualizado.');
+                } else {
+                    db()->prepare(
+                        'INSERT INTO cupones (codigo, tipo, valor, tope_descuento, fecha_inicio, fecha_fin, usos_max, monto_minimo, un_uso_por_usuario, activo)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
+                    )->execute([$codigo, $tipo, $valor, $tope, $desde, $hasta, $usosMax, $minimo, $unUso]);
+                    flash_set('success', 'Cupón creado.');
+                }
+            } catch (\PDOException $e) {
+                flash_set('error', 'Ya existe un cupón con el código "' . $codigo . '". Elegí otro.');
+            }
         }
         redirect('cupones.php?tab=cupones');
     } elseif ($accion === 'toggle_cupon') {
@@ -43,23 +50,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash_set('success', 'Estado del cupón actualizado.');
         redirect('cupones.php?tab=cupones');
     } elseif ($accion === 'guardar_descuento') {
+        $nombre = trim($_POST['nombre'] ?? '');
+        $tipo = ($_POST['tipo'] ?? 'porcentaje') === 'monto' ? 'monto' : 'porcentaje';
+        $valor = (float)($_POST['valor'] ?? 0);
         $aplicaA = ($_POST['aplica_a'] ?? 'categoria') === 'producto' ? 'producto' : 'categoria';
-        $tope = ($_POST['tope_descuento'] ?? '') !== '' ? (float)$_POST['tope_descuento'] : null;
-        db()->prepare(
-            'INSERT INTO descuentos (nombre, tipo, valor, tope_descuento, aplica_a, producto_id, categoria_id, fecha_inicio, fecha_fin, activo)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
-        )->execute([
-            trim($_POST['nombre'] ?? 'Descuento'),
-            ($_POST['tipo'] ?? 'porcentaje') === 'monto' ? 'monto' : 'porcentaje',
-            (float)($_POST['valor'] ?? 0),
-            $tope,
-            $aplicaA,
-            $aplicaA === 'producto' ? (int)$_POST['producto_id'] : null,
-            $aplicaA === 'categoria' ? (int)$_POST['categoria_id'] : null,
-            $_POST['fecha_inicio'] ?? date('Y-m-d'),
-            $_POST['fecha_fin'] ?? date('Y-m-d', strtotime('+30 days')),
-        ]);
-        flash_set('success', 'Descuento automático creado.');
+        $tope = ($_POST['tope_descuento'] ?? '') !== '' ? max(0, (float)$_POST['tope_descuento']) : null;
+        $desde = $_POST['fecha_inicio'] ?? date('Y-m-d');
+        $hasta = $_POST['fecha_fin'] ?? date('Y-m-d', strtotime('+30 days'));
+        if ($nombre === '' || $valor <= 0) {
+            flash_set('error', 'Nombre y valor (> 0) son obligatorios.');
+        } elseif ($tipo === 'porcentaje' && $valor > 100) {
+            flash_set('error', 'Un descuento porcentual no puede superar el 100%.');
+        } elseif ($desde > $hasta) {
+            flash_set('error', 'La fecha "Desde" no puede ser posterior a "Hasta".');
+        } else {
+            db()->prepare(
+                'INSERT INTO descuentos (nombre, tipo, valor, tope_descuento, aplica_a, producto_id, categoria_id, fecha_inicio, fecha_fin, activo)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)'
+            )->execute([
+                $nombre,
+                $tipo,
+                $valor,
+                $tope,
+                $aplicaA,
+                $aplicaA === 'producto' ? ((int)($_POST['producto_id'] ?? 0) ?: null) : null,
+                $aplicaA === 'categoria' ? ((int)($_POST['categoria_id'] ?? 0) ?: null) : null,
+                $desde,
+                $hasta,
+            ]);
+            flash_set('success', 'Descuento automático creado.');
+        }
         redirect('cupones.php?tab=descuentos');
     } elseif ($accion === 'toggle_descuento') {
         db()->prepare('UPDATE descuentos SET activo = 1 - activo WHERE id = ?')->execute([(int)$_POST['id']]);
@@ -67,6 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('cupones.php?tab=descuentos');
     }
 }
+
+$titulo = 'Cupones y descuentos';
+$seccion_activa = 'cupones.php';
+require __DIR__ . '/_layout_top.php';
 
 $cupones = db()->query('SELECT * FROM cupones ORDER BY id DESC')->fetchAll();
 $descuentos = db()->query(
@@ -119,12 +143,12 @@ $hoy = date('Y-m-d');
                         <td><?= (int)$c['usos_actuales'] ?>/<?= (int)$c['usos_max'] ?></td>
                         <td><span class="pill <?= $estCls ?>"><?= $estLbl ?></span></td>
                         <td style="text-align:right;white-space:nowrap;">
-                            <a href="?tab=cupones&edit_cupon=<?= $c['id'] ?>" class="icon-btn" title="Editar">&#9998;</a>
+                            <a href="?tab=cupones&edit_cupon=<?= $c['id'] ?>" class="icon-btn" title="Editar"><?= ui_icon('edit') ?></a>
                             <form method="post" style="display:inline;">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="accion" value="toggle_cupon">
                                 <input type="hidden" name="id" value="<?= $c['id'] ?>">
-                                <button type="submit" class="icon-btn" title="<?= $c['activo'] ? 'Desactivar' : 'Activar' ?>">&#9211;</button>
+                                <button type="submit" class="icon-btn" title="<?= $c['activo'] ? 'Desactivar' : 'Activar' ?>"><?= ui_icon('power') ?></button>
                             </form>
                         </td>
                     </tr>
@@ -141,13 +165,18 @@ $hoy = date('Y-m-d');
             <table class="tabla">
                 <thead><tr><th>Nombre</th><th>Alcance</th><th>Tipo y valor</th><th>Período</th><th>Estado</th></tr></thead>
                 <tbody>
-                <?php foreach (array_slice($descuentos, 0, 4) as $d): ?>
+                <?php foreach (array_slice($descuentos, 0, 4) as $d):
+                    if (!$d['activo']) { $dEst = 'Inactivo'; $dCls = 'pill-neutral'; }
+                    elseif ($hoy > $d['fecha_fin']) { $dEst = 'Vencido'; $dCls = 'pill-danger'; }
+                    elseif ($hoy < $d['fecha_inicio']) { $dEst = 'Programado'; $dCls = 'pill-info'; }
+                    else { $dEst = 'Vigente'; $dCls = 'pill-success'; }
+                ?>
                     <tr>
                         <td><strong><?= h($d['nombre']) ?></strong></td>
                         <td><?= $d['aplica_a'] === 'producto' ? ('Artículo: ' . h($d['producto_sku'] ?: $d['producto_nombre'])) : ('Categoría: ' . h($d['categoria_nombre'])) ?></td>
                         <td><?= $d['tipo'] === 'porcentaje' ? ('% &middot; ' . (int)$d['valor'] . '%') : ('$ &middot; ' . money($d['valor'])) ?></td>
                         <td style="color:var(--muted);"><?= date('d/m', strtotime($d['fecha_inicio'])) ?>–<?= date('d/m', strtotime($d['fecha_fin'])) ?></td>
-                        <td><span class="pill <?= $d['activo'] ? 'pill-success' : 'pill-neutral' ?>"><?= $d['activo'] ? 'Vigente' : 'Inactivo' ?></span></td>
+                        <td><span class="pill <?= $dCls ?>"><?= $dEst ?></span></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -219,7 +248,7 @@ $hoy = date('Y-m-d');
             <span style="font-size:.86rem;font-weight:600;">Un solo uso por cliente</span>
         </label>
 
-        <div style="background:#F8FAFC;border-radius:8px;padding:12px;font-size:.78rem;color:var(--muted);margin-bottom:14px;">
+        <div style="background:var(--surface-alt);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:.78rem;color:var(--muted);margin-bottom:14px;">
             <strong>Regla de combinación:</strong> un cupón por pedido, aplicado sobre el subtotal ya descontado por promociones automáticas.
         </div>
 
@@ -240,13 +269,18 @@ $hoy = date('Y-m-d');
                 <tr><th>Nombre</th><th>Alcance</th><th>Tipo y valor</th><th>Vigencia</th><th>Estado</th><th></th></tr>
             </thead>
             <tbody>
-            <?php foreach ($descuentos as $d): ?>
+            <?php foreach ($descuentos as $d):
+                if (!$d['activo']) { $dEst = 'Inactivo'; $dCls = 'pill-neutral'; }
+                elseif ($hoy > $d['fecha_fin']) { $dEst = 'Vencido'; $dCls = 'pill-danger'; }
+                elseif ($hoy < $d['fecha_inicio']) { $dEst = 'Programado'; $dCls = 'pill-info'; }
+                else { $dEst = 'Vigente'; $dCls = 'pill-success'; }
+            ?>
                 <tr>
                     <td><strong><?= h($d['nombre']) ?></strong></td>
                     <td><?= $d['aplica_a'] === 'producto' ? ('Artículo: ' . h($d['producto_nombre'])) : ('Categoría: ' . h($d['categoria_nombre'])) ?></td>
-                    <td><?= $d['tipo'] === 'porcentaje' ? ((int)$d['valor'] . '%') : money($d['valor']) ?></td>
+                    <td><?= $d['tipo'] === 'porcentaje' ? ((int)$d['valor'] . '%') : money($d['valor']) ?><?= !empty($d['tope_descuento']) ? (' <span style="color:var(--muted);font-size:.78rem;">(tope ' . money($d['tope_descuento']) . ')</span>') : '' ?></td>
                     <td style="color:var(--muted);"><?= date('d/m/Y', strtotime($d['fecha_inicio'])) ?> a <?= date('d/m/Y', strtotime($d['fecha_fin'])) ?></td>
-                    <td><span class="pill <?= $d['activo'] ? 'pill-success' : 'pill-neutral' ?>"><?= $d['activo'] ? 'Vigente' : 'Inactivo' ?></span></td>
+                    <td><span class="pill <?= $dCls ?>"><?= $dEst ?></span></td>
                     <td style="text-align:right;">
                         <form method="post" style="display:inline;">
                             <?= csrf_field() ?>
@@ -281,6 +315,10 @@ $hoy = date('Y-m-d');
                 <label class="form-label">Valor</label>
                 <input type="number" step="0.01" name="valor" class="form-control" required>
             </div>
+        </div>
+        <div class="form-group">
+            <label class="form-label">Tope de descuento ($) <span style="font-weight:400;color:var(--muted);">(opcional, para %)</span></label>
+            <input type="number" step="0.01" min="0" name="tope_descuento" class="form-control" placeholder="Opcional">
         </div>
         <div class="form-group">
             <label class="form-label">Aplica a</label>

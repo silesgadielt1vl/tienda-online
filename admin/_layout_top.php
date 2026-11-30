@@ -1,13 +1,7 @@
 <?php
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../includes/helpers.php';
-require_once __DIR__ . '/../includes/pedidos.php';
-
-$usuarioAdmin = require_role(['administrador', 'operador']);
-pedidos_cancelar_vencidos();
+require_once __DIR__ . '/_init.php';
 
 $flashes = flash_get();
-$esAdmin = $usuarioAdmin['rol'] === 'administrador';
 
 // Contadores para badges del sidebar (Wireframe Admin pág. 2)
 $cntPedidosActivos = (int)db()->query("SELECT COUNT(*) FROM pedidos WHERE estado IN ('pendiente_pago','pagado')")->fetchColumn();
@@ -25,8 +19,9 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= h($titulo ?? 'Backoffice') ?> - TuTienda Admin</title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css">
+<script src="<?= BASE_URL ?>/assets/js/theme.js?v=20261129c"></script>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261130">
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/admin.css?v=20261130">
 </head>
 <body>
 <div class="admin-wrap">
@@ -34,23 +29,23 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
         <div class="admin-brand">TuTienda <span>admin</span></div>
 
         <a href="index.php" class="admin-nav-link <?= $seccion_activa === 'index.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#8962; Inicio</span>
+            <span class="admin-nav-left"><?= ui_icon('home') ?> Inicio</span>
         </a>
         <?php if (tiene_permiso('pedidos.ver')): ?>
         <a href="pedidos.php" class="admin-nav-link <?= $seccion_activa === 'pedidos.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128230; Pedidos</span>
+            <span class="admin-nav-left"><?= ui_icon('orders') ?> Pedidos</span>
             <?php if ($cntPedidosActivos > 0): ?><span class="admin-nav-badge"><?= $cntPedidosActivos ?></span><?php endif; ?>
         </a>
         <?php endif; ?>
         <?php if (tiene_permiso('pedidos.ver')): ?>
         <a href="pagos.php" class="admin-nav-link <?= $seccion_activa === 'pagos.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128179; Pagos</span>
+            <span class="admin-nav-left"><?= ui_icon('payments') ?> Pagos</span>
             <?php if ($cntPagosPendientes > 0): ?><span class="admin-nav-badge"><?= $cntPagosPendientes ?></span><?php endif; ?>
         </a>
         <?php endif; ?>
         <?php if (tiene_permiso('reclamos.gestionar')): ?>
         <a href="reclamos.php" class="admin-nav-link <?= $seccion_activa === 'reclamos.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128172; Reclamos</span>
+            <span class="admin-nav-left"><?= ui_icon('claims') ?> Reclamos</span>
             <?php if ($cntReclamosAbiertos > 0): ?><span class="admin-nav-badge"><?= $cntReclamosAbiertos ?></span><?php endif; ?>
         </a>
         <?php endif; ?>
@@ -58,31 +53,31 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
         <?php if (tiene_permiso('catalogo.abm')): ?>
         <div class="admin-nav-group">Catálogo</div>
         <a href="productos.php" class="admin-nav-link <?= $seccion_activa === 'productos.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#9776; Maestro de artículos</span>
+            <span class="admin-nav-left"><?= ui_icon('catalog') ?> Maestro de artículos</span>
         </a>
         <a href="categorias.php" class="admin-nav-link <?= $seccion_activa === 'categorias.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128193; Categorías</span>
+            <span class="admin-nav-left"><?= ui_icon('categories') ?> Categorías</span>
         </a>
         <a href="inventario.php" class="admin-nav-link <?= $seccion_activa === 'inventario.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128202; Inventario</span>
+            <span class="admin-nav-left"><?= ui_icon('inventory') ?> Inventario</span>
         </a>
         <?php endif; ?>
 
-        <?php if (tiene_permiso('promociones.abm') || tiene_permiso('reportes.ver') || $esAdmin): ?>
+        <?php if (tiene_permiso('promociones.abm') || tiene_permiso('reportes.ver') || tiene_permiso('usuarios.abm') || $esAdmin): ?>
         <div class="admin-nav-group">Comercial</div>
         <?php if (tiene_permiso('promociones.abm')): ?>
         <a href="cupones.php" class="admin-nav-link <?= $seccion_activa === 'cupones.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#127991; Cupones y descuentos</span>
+            <span class="admin-nav-left"><?= ui_icon('coupons') ?> Cupones y descuentos</span>
         </a>
         <?php endif; ?>
         <?php if (tiene_permiso('usuarios.abm') || $esAdmin): ?>
         <a href="clientes.php" class="admin-nav-link <?= $seccion_activa === 'clientes.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128101; Clientes</span>
+            <span class="admin-nav-left"><?= ui_icon('clients') ?> Clientes</span>
         </a>
         <?php endif; ?>
         <?php if (tiene_permiso('reportes.ver')): ?>
         <a href="reportes.php" class="admin-nav-link <?= $seccion_activa === 'reportes.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128200; Reportes</span>
+            <span class="admin-nav-left"><?= ui_icon('reports') ?> Reportes</span>
         </a>
         <?php endif; ?>
         <?php endif; ?>
@@ -91,27 +86,27 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
         <div class="admin-nav-group">Sistema</div>
         <?php if (tiene_permiso('usuarios.abm')): ?>
         <a href="usuarios.php" class="admin-nav-link <?= $seccion_activa === 'usuarios.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#128274; Usuarios y roles</span>
+            <span class="admin-nav-left"><?= ui_icon('lock') ?> Usuarios y roles</span>
         </a>
         <?php endif; ?>
         <?php if ($esAdmin): ?>
         <a href="notificaciones.php" class="admin-nav-link <?= $seccion_activa === 'notificaciones.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#9993; Notificaciones</span>
+            <span class="admin-nav-left"><?= ui_icon('mail') ?> Notificaciones</span>
         </a>
         <?php endif; ?>
         <?php if (tiene_permiso('config.abm')): ?>
         <a href="configuracion.php" class="admin-nav-link <?= $seccion_activa === 'configuracion.php' ? 'activa' : '' ?>">
-            <span class="admin-nav-left">&#9881; Configuración</span>
+            <span class="admin-nav-left"><?= ui_icon('settings') ?> Configuración</span>
         </a>
         <?php endif; ?>
         <?php endif; ?>
 
         <div class="admin-sidebar-footer">
             <a href="<?= BASE_URL ?>/index.php" class="admin-nav-link">
-                <span class="admin-nav-left">&#127760; Ver tienda pública</span>
+                <span class="admin-nav-left"><?= ui_icon('store') ?> Ver tienda pública</span>
             </a>
             <a href="<?= BASE_URL ?>/logout.php" class="admin-nav-link" style="color:#FCA5A5;">
-                <span class="admin-nav-left">&#8618; Cerrar sesión</span>
+                <span class="admin-nav-left"><?= ui_icon('logout') ?> Cerrar sesión</span>
             </a>
         </div>
     </aside>
@@ -123,6 +118,7 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
                 <input type="text" name="q" placeholder="Buscar pedido o cliente..." value="<?= h($_GET['q'] ?? '') ?>">
             </form>
             <div class="admin-topbar-right">
+                <?= render_theme_toggle() ?>
                 <?php if ($esAdmin): ?>
                 <a href="notificaciones.php" class="bell-btn" title="Cola de notificaciones">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -130,10 +126,10 @@ $rolLabel = $usuarioAdmin['rol'] === 'administrador' ? 'Administrador' : 'Operad
                 </a>
                 <?php endif; ?>
                 <div style="display:flex;align-items:center;gap:10px;">
-                    <div class="avatar-circle" style="width:34px;height:34px;font-size:.86rem;"><?= h($inicialAdmin) ?></div>
+                    <div class="avatar-circle" style="width:2.2rem;height:2.2rem;font-size:.86rem;"><?= h($inicialAdmin) ?></div>
                     <div style="line-height:1.2;">
                         <div style="font-weight:700;font-size:.86rem;"><?= h($usuarioAdmin['nombre']) ?></div>
-                        <div style="font-size:.74rem;color:var(--muted);"><?= h($rolLabel) ?></div>
+                        <div style="font-size:.76rem;color:var(--muted);"><?= h($rolLabel) ?></div>
                     </div>
                 </div>
             </div>

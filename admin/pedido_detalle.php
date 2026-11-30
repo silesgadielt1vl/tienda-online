@@ -1,20 +1,13 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/pagos.php';
 require_once __DIR__ . '/../includes/configuracion.php';
-$titulo = 'Detalle del pedido';
-$seccion_activa = 'pedidos.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('pedidos.ver');
 
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
 $pedido = pedido_obtener_por_id($id);
-if (!$pedido) {
-    echo '<div class="card">Pedido no encontrado. <a href="pedidos.php">Volver</a></div>';
-    require __DIR__ . '/_layout_bottom.php';
-    exit;
-}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($pedido && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $accion = $_POST['accion'] ?? '';
     if ($accion === 'cambiar_estado') {
@@ -31,13 +24,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reponer = isset($_POST['reponer_stock']);
         $enviarMail = isset($_POST['enviar_mail']);
         $ok = pedido_cancelar($id, (int)$usuarioAdmin['id'], $textoMotivo ?: 'Cancelado desde backoffice', 'admin', $reponer, $enviarMail);
-        flash_set($ok ? 'success' : 'error', $ok ? 'Pedido cancelado y stock repuesto.' : 'No se pudo cancelar el pedido.');
+        flash_set($ok ? 'success' : 'error', $ok ? 'Pedido cancelado y stock repuesto.' : 'No se pudo cancelar el pedido (desde Preparado o Entregado ya no se puede cancelar).');
     } elseif ($accion === 'marcar_pago_manual') {
         require_permiso('pagos.manual');
         $res = pago_marcar_manual($id, (int)$usuarioAdmin['id']);
         flash_set($res['ok'] ? 'success' : 'error', $res['ok'] ? 'Pedido marcado como pagado manualmente.' : $res['error']);
     }
     redirect('pedido_detalle.php?id=' . $id);
+}
+
+$titulo = 'Detalle del pedido';
+$seccion_activa = 'pedidos.php';
+require __DIR__ . '/_layout_top.php';
+
+if (!$pedido) {
+    echo '<div class="card">Pedido no encontrado. <a href="pedidos.php">Volver</a></div>';
+    require __DIR__ . '/_layout_bottom.php';
+    exit;
 }
 
 $pedido = pedido_obtener_por_id($id);
@@ -78,7 +81,7 @@ $siguienteEstado = match ($pedido['estado']) {
                 <button type="submit" class="btn btn-primario">&#10003; Cambiar a <?= h(estado_pedido_label($siguienteEstado)) ?></button>
             </form>
         <?php endif; ?>
-        <?php if (!in_array($pedido['estado'], ['cancelado', 'entregado'], true) && tiene_permiso('pedidos.cancelar')): ?>
+        <?php if (in_array($pedido['estado'], ['pendiente_pago', 'pagado'], true) && tiene_permiso('pedidos.cancelar')): ?>
             <button type="button" class="btn btn-outline-peligro" onclick="document.getElementById('modal-cancelar').classList.add('open')">
                 Cancelar pedido
             </button>

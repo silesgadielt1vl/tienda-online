@@ -19,16 +19,20 @@ $modoCheckoutHeader = $modoCheckoutHeader ?? false;
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= isset($titulo) ? h($titulo) . ' - TuTienda' : 'TuTienda' ?></title>
-<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css">
+<script src="<?= BASE_URL ?>/assets/js/theme.js?v=20261129c"></script>
+<link rel="stylesheet" href="<?= BASE_URL ?>/assets/css/style.css?v=20261130">
 </head>
 <body>
 <?php if ($modoCheckoutHeader): ?>
 <header class="checkout-header">
     <div class="container checkout-header-inner">
         <a class="logo" href="<?= BASE_URL ?>/index.php">TuTienda</a>
-        <div class="secure-badge">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            Compra segura
+        <div style="display:flex;align-items:center;gap:14px;">
+            <?= render_theme_toggle() ?>
+            <div class="secure-badge">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Compra segura
+            </div>
         </div>
     </div>
 </header>
@@ -38,15 +42,15 @@ $modoCheckoutHeader = $modoCheckoutHeader ?? false;
         <a class="logo" href="<?= BASE_URL ?>/index.php">TuTienda</a>
         <nav class="nav-links">
             <a href="<?= BASE_URL ?>/index.php" class="<?= $navActiva === 'inicio' ? 'active' : '' ?>">Inicio</a>
-            <a href="<?= BASE_URL ?>/index.php#catalogo" class="<?= $navActiva === 'categorias' ? 'active' : '' ?>">Categorías</a>
             <a href="<?= BASE_URL ?>/index.php?ofertas=1" class="<?= $navActiva === 'ofertas' ? 'active' : '' ?>">Ofertas</a>
             <a href="<?= BASE_URL ?>/contacto.php" class="<?= $navActiva === 'contacto' ? 'active' : '' ?>">Contacto</a>
         </nav>
         <form class="search-form" action="<?= BASE_URL ?>/index.php" method="get">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input type="text" name="q" placeholder="Buscar productos..." value="<?= h($_GET['q'] ?? '') ?>">
         </form>
         <div class="header-actions">
+            <?= render_theme_toggle() ?>
             <?php if ($usuarioActual): ?>
                 <?php if (es_staff()): ?>
                     <a href="<?= BASE_URL ?>/admin/index.php" class="pill pill-info" style="font-size:.78rem;">Backoffice</a>

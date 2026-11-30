@@ -57,7 +57,7 @@ $tieneDesc = $producto['precio_con_descuento'] !== null && $producto['precio_con
 $pct = ($tieneDesc && $producto['precio'] > 0) ? round((1 - $producto['precio_con_descuento'] / $producto['precio']) * 100) : 0;
 
 $titulo = $producto['nombre'];
-$navActiva = 'categorias';
+$navActiva = 'inicio';
 require __DIR__ . '/header.php';
 ?>
 

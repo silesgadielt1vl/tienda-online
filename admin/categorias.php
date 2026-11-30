@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
-$titulo = 'Categorías';
-$seccion_activa = 'categorias.php';
-require __DIR__ . '/_layout_top.php';
+require_once __DIR__ . '/_init.php';
 require_permiso('catalogo.abm');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -32,6 +29,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect('categorias.php');
 }
+
+$titulo = 'Categorías';
+$seccion_activa = 'categorias.php';
+require __DIR__ . '/_layout_top.php';
 
 $categorias = db()->query(
     'SELECT c.*, cp.nombre AS padre_nombre,
@@ -76,12 +77,12 @@ if (!empty($_GET['edit'])) {
                     <td><?= (int)$c['articulos_count'] ?></td>
                     <td><span class="pill <?= $c['activo'] ? 'pill-success' : 'pill-neutral' ?>"><?= $c['activo'] ? 'Activa' : 'Inactiva' ?></span></td>
                     <td style="text-align:right;white-space:nowrap;">
-                        <a href="?edit=<?= $c['id'] ?>" class="icon-btn" title="Editar">&#9998;</a>
+                        <a href="?edit=<?= $c['id'] ?>" class="icon-btn" title="Editar"><?= ui_icon('edit') ?></a>
                         <form method="post" style="display:inline;">
                             <?= csrf_field() ?>
                             <input type="hidden" name="accion" value="toggle">
                             <input type="hidden" name="id" value="<?= $c['id'] ?>">
-                            <button type="submit" class="icon-btn" title="<?= $c['activo'] ? 'Inactivar' : 'Activar' ?>">&#128465;</button>
+                            <button type="submit" class="icon-btn" title="<?= $c['activo'] ? 'Inactivar' : 'Activar' ?>"><?= ui_icon('power') ?></button>
                         </form>
                     </td>
                 </tr>

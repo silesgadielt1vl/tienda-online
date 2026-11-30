@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
-$titulo = 'Maestro de artículos';
-$seccion_activa = 'productos.php';
-require __DIR__ . '/_layout_top.php';
+require_once __DIR__ . '/_init.php';
 require_permiso('catalogo.abm');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -41,14 +38,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="maestro_articulos.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['ID', 'SKU', 'Nombre', 'Categoría', 'Precio', 'Stock total', 'Estado']);
+    fputcsv($out, ['ID', 'SKU', 'Nombre', 'Categoría', 'Precio', 'Stock total', 'Estado'], ',', '"', '');
     $rows = db()->query("SELECT p.*, c.nombre AS cat, (SELECT COALESCE(SUM(stock),0) FROM variantes v WHERE v.producto_id = p.id) AS st FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id ORDER BY p.id DESC")->fetchAll();
     foreach ($rows as $r) {
-        fputcsv($out, [$r['id'], $r['sku'], $r['nombre'], $r['cat'], $r['precio'], $r['st'], $r['estado']]);
+        fputcsv($out, [$r['id'], $r['sku'], $r['nombre'], $r['cat'], $r['precio'], $r['st'], $r['estado']], ',', '"', '');
     }
     fclose($out);
     exit;
 }
+
+$titulo = 'Maestro de artículos';
+$seccion_activa = 'productos.php';
+require __DIR__ . '/_layout_top.php';
 
 $q = trim($_GET['q'] ?? '');
 $catF = (int)($_GET['categoria_id'] ?? 0);
@@ -144,8 +145,8 @@ $categorias = db()->query('SELECT * FROM categorias ORDER BY nombre')->fetchAll(
                 <td><strong><?= money($p['precio']) ?></strong></td>
                 <td><span class="pill <?= $p['estado'] === 'activo' ? 'pill-success' : 'pill-neutral' ?>"><?= $p['estado'] === 'activo' ? 'Activo' : 'Inactivo' ?></span></td>
                 <td style="text-align:right;white-space:nowrap;">
-                    <a href="producto_editar.php?id=<?= $p['id'] ?>" class="icon-btn" title="Editar artículo y grilla">&#9998;</a>
-                    <a href="<?= BASE_URL ?>/producto.php?id=<?= $p['id'] ?>" target="_blank" class="icon-btn" title="Ver en tienda">&#128065;</a>
+                    <a href="producto_editar.php?id=<?= $p['id'] ?>" class="icon-btn" title="Editar artículo y grilla"><?= ui_icon('edit') ?></a>
+                    <a href="<?= BASE_URL ?>/producto.php?id=<?= $p['id'] ?>" target="_blank" class="icon-btn" title="Ver en tienda"><?= ui_icon('eye') ?></a>
                     <form method="post" style="display:inline;">
                         <?= csrf_field() ?>
                         <input type="hidden" name="accion" value="toggle_estado">

@@ -1,12 +1,11 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/reportes.php';
 require_once __DIR__ . '/../includes/pagos.php';
-$titulo = 'Resumen';
-$seccion_activa = 'index.php';
-require __DIR__ . '/_layout_top.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'conciliar_uno') {
     csrf_check();
+    require_permiso('pedidos.ver');
     $num = trim($_POST['pedido_numero'] ?? '');
     if ($num !== '') {
         $res = pago_reconciliar_pendientes(1, $num);
@@ -15,6 +14,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'conci
     }
     redirect('index.php');
 }
+
+$titulo = 'Resumen';
+$seccion_activa = 'index.php';
+require __DIR__ . '/_layout_top.php';
 
 $hoy = date('Y-m-d');
 $inicioMes = date('Y-m-01');
@@ -114,9 +117,9 @@ $masVendidos = reporte_productos_mas_vendidos($hace30, $hoy, 4);
 
 <div class="grid-4-cards">
     <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong style="font-size:.94rem;">&#9888; Stock crítico</strong>
-            <a href="inventario.php" style="font-size:.8rem;font-weight:600;">Ver inventario</a>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+            <strong style="font-size:.94rem;display:inline-flex;align-items:center;gap:7px;"><span style="color:var(--warning);display:inline-flex;"><?= ui_icon('alert', 17) ?></span> Stock crítico</strong>
+            <a href="inventario.php" style="font-size:.8rem;font-weight:600;white-space:nowrap;">Ver inventario</a>
         </div>
         <?php if (!$stockCritico): ?>
             <p style="color:var(--muted);font-size:.84rem;margin:0;">Sin alertas de stock.</p>
@@ -132,9 +135,9 @@ $masVendidos = reporte_productos_mas_vendidos($hace30, $hoy, 4);
     </div>
 
     <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong style="font-size:.94rem;">&#128172; Reclamos abiertos</strong>
-            <a href="reclamos.php" style="font-size:.8rem;font-weight:600;">Ver todos</a>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+            <strong style="font-size:.94rem;display:inline-flex;align-items:center;gap:7px;"><span style="color:var(--primary);display:inline-flex;"><?= ui_icon('claims', 17) ?></span> Reclamos abiertos</strong>
+            <a href="reclamos.php" style="font-size:.8rem;font-weight:600;white-space:nowrap;">Ver todos</a>
         </div>
         <?php if (!$reclamosAbiertos): ?>
             <p style="color:var(--muted);font-size:.84rem;margin:0;">No hay reclamos abiertos.</p>
@@ -152,9 +155,9 @@ $masVendidos = reporte_productos_mas_vendidos($hace30, $hoy, 4);
     </div>
 
     <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <strong style="font-size:.94rem;">&#128179; Pagos a conciliar</strong>
-            <a href="pagos.php" style="font-size:.8rem;font-weight:600;">Ir a Pagos</a>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+            <strong style="font-size:.94rem;display:inline-flex;align-items:center;gap:7px;"><span style="color:var(--primary);display:inline-flex;"><?= ui_icon('payments', 17) ?></span> Pagos a conciliar</strong>
+            <a href="pagos.php" style="font-size:.8rem;font-weight:600;white-space:nowrap;">Ir a Pagos</a>
         </div>
         <?php if (!$pagosConciliar): ?>
             <p style="color:var(--muted);font-size:.84rem;margin:0;">Todos los pagos están al día.</p>

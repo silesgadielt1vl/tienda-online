@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/inventario.php';
-$titulo = 'Inventario por variante';
-$seccion_activa = 'inventario.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('catalogo.abm');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'ajustar') {
@@ -19,14 +17,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="inventario_variantes.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['SKU', 'Artículo', 'Talle', 'Color', 'Stock', 'Mínimo']);
+    fputcsv($out, ['SKU', 'Artículo', 'Talle', 'Color', 'Stock', 'Mínimo'], ',', '"', '');
     $all = inventario_listar(['situacion' => 'todas'], 1, 5000);
     foreach ($all['items'] as $it) {
-        fputcsv($out, [$it['sku'], $it['producto_nombre'], $it['talle'], $it['color'], $it['stock'], $it['stock_minimo']]);
+        fputcsv($out, [$it['sku'], $it['producto_nombre'], $it['talle'], $it['color'], $it['stock'], $it['stock_minimo']], ',', '"', '');
     }
     fclose($out);
     exit;
 }
+
+$titulo = 'Inventario por variante';
+$seccion_activa = 'inventario.php';
+require __DIR__ . '/_layout_top.php';
 
 $filtros = [
     'q'            => trim($_GET['q'] ?? ''),

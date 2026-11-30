@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/auth.php';
-$titulo = 'Clientes';
-$seccion_activa = 'clientes.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('usuarios.abm');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -11,10 +9,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $cid = (int)($_POST['id'] ?? 0);
 
     if ($accion === 'toggle_activo' && $cid > 0) {
-        db()->prepare('UPDATE usuarios SET activo = 1 - activo WHERE id = ?')->execute([$cid]);
-        flash_set('success', 'Estado de acceso del cliente actualizado.');
+        $upd = db()->prepare("UPDATE usuarios u JOIN roles r ON r.id = u.rol_id SET u.activo = 1 - u.activo WHERE u.id = ? AND r.nombre = 'cliente'");
+        $upd->execute([$cid]);
+        flash_set($upd->rowCount() > 0 ? 'success' : 'error', $upd->rowCount() > 0 ? 'Estado de acceso del cliente actualizado.' : 'Cliente no encontrado.');
     } elseif ($accion === 'restablecer_acceso' && $cid > 0) {
-        $uStmt = db()->prepare('SELECT email FROM usuarios WHERE id = ? AND activo = 1');
+        $uStmt = db()->prepare("SELECT u.email FROM usuarios u JOIN roles r ON r.id = u.rol_id WHERE u.id = ? AND r.nombre = 'cliente' AND u.activo = 1");
         $uStmt->execute([$cid]);
         $email = $uStmt->fetchColumn();
         if ($email) {
@@ -26,6 +25,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect('clientes.php?ver=' . $cid);
 }
+
+$titulo = 'Clientes';
+$seccion_activa = 'clientes.php';
+require __DIR__ . '/_layout_top.php';
 
 $q = trim($_GET['q'] ?? '');
 $est = trim($_GET['estado'] ?? '');
@@ -102,7 +105,7 @@ if ($verId > 0) {
                     <td><strong><?= money($c['total_comprado']) ?></strong></td>
                     <td><span class="pill <?= $c['activo'] ? 'pill-success' : 'pill-neutral' ?>"><?= $c['activo'] ? 'Activo' : 'Inactivo' ?></span></td>
                     <td style="text-align:right;">
-                        <a href="?ver=<?= $c['id'] ?>&q=<?= urlencode($q) ?>&estado=<?= urlencode($est) ?>" class="icon-btn" title="Ver ficha">&#128065;</a>
+                        <a href="?ver=<?= $c['id'] ?>&q=<?= urlencode($q) ?>&estado=<?= urlencode($est) ?>" class="icon-btn" title="Ver ficha"><?= ui_icon('eye') ?></a>
                     </td>
                 </tr>
             <?php endforeach; ?>

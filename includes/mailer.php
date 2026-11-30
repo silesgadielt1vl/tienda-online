@@ -108,7 +108,7 @@ function mail_confirmacion_pedido(array $pedido, array $items): void
             <tbody>' . $filas . '</tbody>
         </table>
         <table style="width:100%;font-size:13px;line-height:1.8;margin-bottom:16px;">
-            <tr><td style="color:#64748B;">Subtotal</td><td style="text-align:right;">' . money($pedido['subtotal']) . '</td></tr>
+            <tr><td style="color:#64748B;">Subtotal</td><td style="text-align:right;">' . money((float)$pedido['subtotal'] + (float)$pedido['descuento_total']) . '</td></tr>
             <tr><td style="color:#64748B;">Descuentos</td><td style="text-align:right;color:#16A34A;">-' . money($pedido['descuento_total']) . '</td></tr>
             ' . $cuponLinea . '
             <tr><td style="color:#64748B;">Envío (' . h($pedido['tipo_envio'] ?? 'estándar') . ')</td><td style="text-align:right;">' . money($pedido['costo_envio']) . '</td></tr>

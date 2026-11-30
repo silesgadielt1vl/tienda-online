@@ -1,8 +1,5 @@
 <?php
-require_once __DIR__ . '/../includes/pedidos.php';
-$titulo = 'Pedidos';
-$seccion_activa = 'pedidos.php';
-require __DIR__ . '/_layout_top.php';
+require_once __DIR__ . '/_init.php';
 require_permiso('pedidos.ver');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'marcar_preparado_masivo') {
@@ -14,7 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['accion'] ?? '') === 'marca
         $res = pedido_cambiar_estado((int)$pid, 'preparado', (int)$usuarioAdmin['id'], 'Marcado como preparado en lote', 'admin');
         if ($res['ok']) $okCount++;
     }
-    flash_set('success', "Se pasaron {$okCount} pedido(s) a Preparado.");
+    flash_set($okCount > 0 ? 'success' : 'info', $okCount > 0 ? "Se pasaron {$okCount} pedido(s) a Preparado." : 'Ninguno de los pedidos seleccionados estaba en estado Pagado.');
     redirect('pedidos.php');
 }
 
@@ -22,13 +19,17 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="pedidos.csv"');
     $out = fopen('php://output', 'w');
-    fputcsv($out, ['Pedido', 'Fecha', 'Cliente', 'Email', 'Total', 'Estado', 'Pago', 'CP']);
+    fputcsv($out, ['Pedido', 'Fecha', 'Cliente', 'Email', 'Total', 'Estado', 'Pago', 'CP'], ',', '"', '');
     foreach (db()->query('SELECT * FROM pedidos ORDER BY created_at DESC LIMIT 1000')->fetchAll() as $p) {
-        fputcsv($out, [$p['numero'], $p['created_at'], $p['nombre_contacto'], $p['email_contacto'], $p['total'], $p['estado'], $p['estado_pago'], $p['cp']]);
+        fputcsv($out, [$p['numero'], $p['created_at'], $p['nombre_contacto'], $p['email_contacto'], $p['total'], $p['estado'], $p['estado_pago'], $p['cp']], ',', '"', '');
     }
     fclose($out);
     exit;
 }
+
+$titulo = 'Pedidos';
+$seccion_activa = 'pedidos.php';
+require __DIR__ . '/_layout_top.php';
 
 $estado = trim($_GET['estado'] ?? '');
 $q = trim($_GET['q'] ?? '');
@@ -116,7 +117,7 @@ foreach ($countsRaw as $r) { $counts[$r['estado']] = (int)$r['c']; $totalTodos +
                     <td><span class="badge-estado estado-<?= h($p['estado_pago']) ?>"><?= h(estado_pago_label($p['estado_pago'])) ?></span></td>
                     <td style="color:var(--muted);"><?= h($p['cp']) ?></td>
                     <td style="text-align:right;">
-                        <a href="pedido_detalle.php?id=<?= $p['id'] ?>" class="icon-btn" title="Ver detalle del pedido">&#128065;</a>
+                        <a href="pedido_detalle.php?id=<?= $p['id'] ?>" class="icon-btn" title="Ver detalle del pedido"><?= ui_icon('eye') ?></a>
                     </td>
                 </tr>
             <?php endforeach; ?>

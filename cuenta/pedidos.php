@@ -44,7 +44,7 @@ require __DIR__ . '/../header.php';
     <section>
         <h1 style="margin:0 0 18px;font-size:1.65rem;font-weight:800;">Mis pedidos</h1>
 
-        <form method="get" style="display:flex;gap:10px;margin-bottom:18px;flex-wrap:wrap;">
+        <form method="get" class="filter-bar">
             <select name="estado" class="form-control" style="width:auto;min-width:170px;" onchange="this.form.submit()">
                 <option value="">Todos los estados</option>
                 <?php foreach (['pendiente_pago','pagado','preparado','entregado','cancelado'] as $e): ?>

@@ -1,23 +1,15 @@
 <?php
-require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/pricing.php';
 require_once __DIR__ . '/../includes/inventario.php';
-$titulo = 'Editar artículo';
-$seccion_activa = 'productos.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('catalogo.abm');
 
 $productoId = (int)($_GET['id'] ?? $_POST['producto_id'] ?? 0);
 $stmt = db()->prepare('SELECT * FROM productos WHERE id = ?');
 $stmt->execute([$productoId]);
 $producto = $stmt->fetch();
-if (!$producto) {
-    echo '<div class="card">Artículo no encontrado. <a href="productos.php">Volver al maestro</a></div>';
-    require __DIR__ . '/_layout_bottom.php';
-    exit;
-}
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($producto && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $accion = $_POST['accion'] ?? '';
 
@@ -28,11 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $precio = (float)($_POST['precio'] ?? 0);
         $stockMin = max(0, (int)($_POST['stock_minimo'] ?? 5));
         $desc = trim($_POST['descripcion'] ?? '');
+        $guiaTalles = trim($_POST['guia_talles'] ?? '');
+        $cuidados = trim($_POST['cuidados'] ?? '');
         $estado = isset($_POST['estado_activo']) ? 'activo' : 'inactivo';
 
         if ($nombre !== '' && $precio > 0) {
-            db()->prepare('UPDATE productos SET sku=?, nombre=?, categoria_id=?, precio=?, stock_minimo=?, descripcion=?, estado=? WHERE id=?')
-                ->execute([$sku ?: null, $nombre, $catId, $precio, $stockMin, $desc, $estado, $productoId]);
+            db()->prepare('UPDATE productos SET sku=?, nombre=?, categoria_id=?, precio=?, stock_minimo=?, descripcion=?, guia_talles=?, cuidados=?, estado=? WHERE id=?')
+                ->execute([$sku ?: null, $nombre, $catId, $precio, $stockMin, $desc, $guiaTalles ?: null, $cuidados ?: null, $estado, $productoId]);
         }
 
         // Guardar grilla de variantes: stock[color][talle] y color_activo[color]
@@ -56,7 +50,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         movimiento_stock_registrar($pdo, (int)$var['id'], 'ajuste', $diff, null, $usuarioAdmin['id'], 'Edición de artículo');
                     }
                 } else {
-                    $skuVar = ($sku ?: ('P' . $productoId)) . '-' . strtoupper(substr(preg_replace('/\s+/', '', $talle), 0, 4)) . '-' . strtoupper(substr(preg_replace('/\s+/', '', $color), 0, 4)) . '-' . $productoId;
+                    $baseSku = ($sku ?: ('P' . $productoId)) . '-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $talle), 0, 6)) . '-' . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $color), 0, 6)) . '-' . $productoId;
+                    $skuVar = $baseSku;
+                    $chkSku = $pdo->prepare('SELECT 1 FROM variantes WHERE sku = ?');
+                    $suffix = 1;
+                    while (true) {
+                        $chkSku->execute([$skuVar]);
+                        if (!$chkSku->fetchColumn()) break;
+                        $skuVar = $baseSku . '-' . (++$suffix);
+                    }
                     $pdo->prepare('INSERT INTO variantes (producto_id, talle, color, sku, stock, activo) VALUES (?, ?, ?, ?, ?, ?)')
                         ->execute([$productoId, $talle, $color, $skuVar, $cantidad, $colorActivo]);
                     $newVarId = (int)$pdo->lastInsertId();
@@ -93,6 +95,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     redirect('producto_editar.php?id=' . $productoId);
+}
+
+$titulo = 'Editar artículo';
+$seccion_activa = 'productos.php';
+require __DIR__ . '/_layout_top.php';
+
+if (!$producto) {
+    echo '<div class="card">Artículo no encontrado. <a href="productos.php">Volver al maestro</a></div>';
+    require __DIR__ . '/_layout_bottom.php';
+    exit;
 }
 
 $categorias = db()->query('SELECT * FROM categorias ORDER BY nombre')->fetchAll();
@@ -177,9 +189,19 @@ $stockMin = (int)($producto['stock_minimo'] ?? 5);
                     <input type="number" name="stock_minimo" class="form-control" value="<?= $stockMin ?>" min="0">
                 </div>
             </div>
-            <div class="form-group" style="margin-bottom:0;">
+            <div class="form-group">
                 <label class="form-label">Descripción</label>
                 <textarea name="descripcion" class="form-control" rows="3"><?= h($producto['descripcion'] ?? '') ?></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Guía de talles (opcional)</label>
+                    <textarea name="guia_talles" class="form-control" rows="2" placeholder="Medidas aproximadas por talle..."><?= h($producto['guia_talles'] ?? '') ?></textarea>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label class="form-label">Cuidados de la prenda (opcional)</label>
+                    <textarea name="cuidados" class="form-control" rows="2" placeholder="Instrucciones de lavado..."><?= h($producto['cuidados'] ?? '') ?></textarea>
+                </div>
             </div>
         </div>
 
@@ -276,10 +298,17 @@ $stockMin = (int)($producto['stock_minimo'] ?? 5);
     <h3 class="card-title" style="margin-bottom:4px;">Imágenes por color</h3>
     <p style="font-size:.82rem;color:var(--muted);margin:0 0 16px;">Cada color tiene su galería: el cliente que elige un color ve su imagen asociada.</p>
 
-    <?php foreach ($colores as $c): $imgsCol = $imgPorColor[$c] ?? []; ?>
+    <?php
+    $gruposImg = $colores;
+    if (!empty($imgPorColor['General'])) {
+        array_unshift($gruposImg, 'General');
+    }
+    foreach ($gruposImg as $c): $imgsCol = $imgPorColor[$c] ?? []; $esGeneral = ($c === 'General'); ?>
     <div style="display:flex;align-items:center;gap:18px;padding:12px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;">
         <div style="width:120px;display:flex;align-items:center;gap:8px;font-weight:600;">
-            <span style="width:14px;height:14px;border-radius:50%;background:<?= h(color_hex($c)) ?>;border:1px solid rgba(0,0,0,.15);"></span>
+            <?php if (!$esGeneral): ?>
+                <span style="width:14px;height:14px;border-radius:50%;background:<?= h(color_hex($c)) ?>;border:1px solid rgba(0,0,0,.15);"></span>
+            <?php endif; ?>
             <?= h($c) ?>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
@@ -291,7 +320,7 @@ $stockMin = (int)($producto['stock_minimo'] ?? 5);
                     <input type="hidden" name="accion" value="borrar_imagen">
                     <input type="hidden" name="producto_id" value="<?= $productoId ?>">
                     <input type="hidden" name="imagen_id" value="<?= $im['id'] ?>">
-                    <button type="submit" title="Eliminar imagen" style="width:18px;height:18px;border-radius:50%;border:none;background:#EF4444;color:#fff;font-size:.7rem;cursor:pointer;line-height:1;">&times;</button>
+                    <button type="submit" title="Eliminar imagen" style="width:20px;height:20px;border-radius:50%;border:none;background:#EF4444;color:#fff;font-size:.78rem;cursor:pointer;line-height:1;">&times;</button>
                 </form>
             </div>
             <?php endforeach; ?>
@@ -300,13 +329,13 @@ $stockMin = (int)($producto['stock_minimo'] ?? 5);
                 <?= csrf_field() ?>
                 <input type="hidden" name="accion" value="subir_imagen">
                 <input type="hidden" name="producto_id" value="<?= $productoId ?>">
-                <input type="hidden" name="color" value="<?= h($c) ?>">
+                <input type="hidden" name="color" value="<?= $esGeneral ? '' : h($c) ?>">
                 <label style="width:58px;height:58px;border:1px dashed #CBD5E1;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);font-size:1.3rem;" title="Subir imagen para <?= h($c) ?>">
                     +<input type="file" name="imagen" accept="image/*" style="display:none;" onchange="this.form.submit()">
                 </label>
             </form>
 
-            <?php if (!$imgsCol): ?>
+            <?php if (!$imgsCol && !$esGeneral): ?>
                 <span class="pill pill-warning" style="font-size:.75rem;">Sin imágenes: se muestra la principal</span>
             <?php endif; ?>
         </div>

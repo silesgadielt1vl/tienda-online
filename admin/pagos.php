@@ -1,8 +1,6 @@
 <?php
+require_once __DIR__ . '/_init.php';
 require_once __DIR__ . '/../includes/pagos.php';
-$titulo = 'Pagos y conciliación';
-$seccion_activa = 'pagos.php';
-require __DIR__ . '/_layout_top.php';
 require_permiso('pedidos.ver');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -23,6 +21,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect('pagos.php');
 }
+
+$titulo = 'Pagos y conciliación';
+$seccion_activa = 'pagos.php';
+require __DIR__ . '/_layout_top.php';
 
 $colgados = db()->query(
     "SELECT * FROM pedidos WHERE estado = 'pendiente_pago' AND estado_pago IN ('pendiente','rechazado') ORDER BY created_at ASC"
